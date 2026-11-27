@@ -1,0 +1,39 @@
+name: wx_article_kit
+description: "公众号取图 —— 解析微信公众号文章链接，提取封面与正文图片，导出原文 HTML。"
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.6.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  flutter_riverpod: ^2.6.1
+  go_router: ^14.6.2
+  dio: ^5.7.0
+  html: ^0.15.5
+  sqflite: ^2.4.1
+  sqflite_common_ffi: ^2.3.4
+  sqlite3_flutter_libs: ^0.5.28
+  path: ^1.9.0
+  path_provider: ^2.1.5
+  shared_preferences: ^2.3.3
+  intl: ^0.19.0
+  url_launcher: ^6.3.1
+  cached_network_image: ^3.4.1
+  gal: ^2.3.1
+  super_clipboard: ^0.9.1
+  file_saver: ^0.2.14
+  receive_sharing_intent: ^1.8.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true

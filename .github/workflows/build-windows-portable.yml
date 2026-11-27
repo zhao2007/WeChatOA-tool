@@ -1,0 +1,111 @@
+name: Build Windows Portable
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    tags: ["v*"]
+
+env:
+  FLUTTER_VERSION: 3.27.4
+
+jobs:
+  windows:
+    name: Windows x64 portable build
+    runs-on: windows-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Setup Rust (required by super_clipboard / cargokit)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Show toolchain versions
+        shell: pwsh
+        run: |
+          flutter --version
+          rustc --version
+          cargo --version
+
+      - name: Enable Windows desktop
+        run: flutter config --enable-windows-desktop
+
+      - name: Pub get
+        run: flutter pub get
+
+      - name: Analyze (non blocking)
+        run: flutter analyze
+        continue-on-error: true
+
+      - name: Build Windows release
+        run: flutter build windows --release
+
+      - name: Assemble portable folder
+        shell: pwsh
+        run: |
+          $src   = "build/windows/x64/runner/Release"
+          $stage = "dist/公众号取图_v1.0.0"
+          if (-not (Test-Path "$src/wx_article_kit.exe")) {
+            throw "Release exe not found. Build step failed."
+          }
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "$src/*" $stage -Recurse -Force
+          Get-ChildItem $stage | Select-Object Name, Length | Format-Table -AutoSize
+
+      - name: Validate asset tree
+        shell: pwsh
+        run: |
+          $need = @(
+            "dist/公众号取图_v1.0.0/data/icudtl.dat",
+            "dist/公众号取图_v1.0.0/data/flutter_assets/AssetManifest.bin"
+          )
+          foreach ($p in $need) {
+            if (Test-Path $p) { Write-Host "OK   $p" }
+            else { Write-Host "WARN missing $p" }
+          }
+          $count = (Get-ChildItem "dist/公众号取图_v1.0.0/data/flutter_assets" -Recurse -File | Measure-Object).Count
+          Write-Host "flutter_assets files = $count"
+          if ($count -lt 3) { throw "flutter_assets looks empty, aborting." }
+
+      - name: Build green zip (7-Zip, UTF-8 names)
+        shell: pwsh
+        run: |
+          $sevenZip = "C:\Program Files\7-Zip\7z.exe"
+          if (-not (Test-Path $sevenZip)) { $sevenZip = "C:\Program Files (x86)\7-Zip\7z.exe" }
+          Push-Location dist
+          & $sevenZip a -tzip "公众号取图_v1.0.0_绿色版.zip" "公众号取图_v1.0.0" -mx=9 | Out-Null
+          Pop-Location
+          Get-Item "dist/公众号取图_v1.0.0_绿色版.zip" | Select-Object Name, Length
+
+      - name: Install NSIS
+        run: choco install nsis --no-progress -y
+
+      - name: Build single-file exe (NSIS)
+        shell: pwsh
+        run: |
+          $makensis = "C:\Program Files (x86)\NSIS\makensis.exe"
+          if (-not (Test-Path $makensis)) { throw "makensis not found" }
+          & $makensis /INPUTCHARSET UTF8 /V3 "packaging/windows/portable.nsi"
+          if ($LASTEXITCODE -ne 0) { throw "makensis failed with $LASTEXITCODE" }
+          Get-ChildItem dist/*.exe | Select-Object Name, Length
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-portable-${{ github.run_number }}
+          path: |
+            dist/*.zip
+            dist/*.exe
+          if-no-files-found: error
+          retention-days: 30
