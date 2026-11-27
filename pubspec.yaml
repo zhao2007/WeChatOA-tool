@@ -1,7 +1,7 @@
 name: wx_article_kit
 description: "公众号取图 —— 解析微信公众号文章链接，提取封面与正文图片，导出原文 HTML。"
 publish_to: "none"
-version: 1.0.0+1
+version: 1.0.1+2
 
 environment:
   sdk: ^3.6.0

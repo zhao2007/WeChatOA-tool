@@ -14,7 +14,11 @@
 Unicode true
 
 !define APP_NAME   "公众号取图"
-!define APP_VER    "1.0.0"
+; 版本号由 CI 从 pubspec.yaml 读出后以 /DAPP_VER=x.y.z 传入，这里只是本地直编时的兜底。
+; 解压目录带版本号，所以版本号必须随每次发版递增，否则新 exe 会复用旧文件。
+!ifndef APP_VER
+  !define APP_VER "1.0.0"
+!endif
 !define APP_EXE    "wx_article_kit.exe"
 !define SRC_DIR    "..\..\build\windows\x64\runner\Release"
 !define ICON_FILE  "..\..\windows\runner\resources\app_icon.ico"
@@ -30,7 +34,7 @@ AutoCloseWindow true
 ShowInstDetails nevershow
 BrandingText "${APP_NAME} ${APP_VER} portable"
 
-VIProductVersion "1.0.0.0"
+VIProductVersion "${APP_VER}.0"
 VIAddVersionKey /LANG=2052 "ProductName"     "${APP_NAME}"
 VIAddVersionKey /LANG=2052 "FileDescription" "${APP_NAME} ${APP_VER} 免安装版"
 VIAddVersionKey /LANG=2052 "FileVersion"     "${APP_VER}.0"
