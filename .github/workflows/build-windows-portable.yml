@@ -49,7 +49,20 @@ jobs:
         continue-on-error: true
 
       - name: Build Windows release
-        run: flutter build windows --release
+        shell: pwsh
+        run: |
+          $log = "build-windows.log"
+          flutter build windows --release 2>&1 | Tee-Object -FilePath $log
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "===== build failed, surfacing diagnostics ====="
+            $lines = @(Get-Content $log -Encoding UTF8)
+            Write-Host "log lines: $($lines.Count)"
+            $hits = @($lines | Select-String -Pattern 'error|Error|ERROR|FAILED|failed|cannot|Cannot|not found|Exception' | Select-Object -First 10)
+            foreach ($h in $hits) { Write-Host ("::error::" + $h.Line) }
+            $tail = @($lines | Select-Object -Last 10)
+            foreach ($t in $tail) { Write-Host ("::error::TAIL " + $t) }
+            exit 1
+          }
 
       - name: Assemble portable folder
         shell: pwsh
