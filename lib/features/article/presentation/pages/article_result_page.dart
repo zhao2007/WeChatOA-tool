@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/providers/app_providers.dart';
 import '../../../../core/utils/url_utils.dart';
 import '../../../../routes/app_router.dart';
+import '../../../../shared/services/media_service.dart';
 import '../../../../shared/widgets/app_card.dart';
 import '../../../../shared/widgets/checkerboard.dart';
 import '../../../../shared/widgets/remote_image.dart';
@@ -100,9 +101,18 @@ class _ArticleResultPageState extends ConsumerState<ArticleResultPage> {
 
   Future<void> _copyHtml() async {
     try {
-      await ref.read(mediaServiceProvider).copyHtml(_article, fragment: true);
+      final outcome =
+          await ref.read(mediaServiceProvider).copyWechatRichText(_article);
       if (!mounted) return;
-      showToast(context, '正文 HTML 已复制', icon: Icons.code_rounded);
+      showToast(
+        context,
+        outcome == CopyOutcome.richText
+            ? '已复制图文，可直接粘贴到公众号编辑器'
+            : '富文本写入失败，已复制 HTML 源码',
+        icon: outcome == CopyOutcome.richText
+            ? Icons.content_paste_rounded
+            : Icons.code_rounded,
+      );
     } catch (error) {
       if (!mounted) return;
       showFailureToast(context, error);
@@ -168,7 +178,7 @@ class _ArticleResultPageState extends ConsumerState<ArticleResultPage> {
               }
             },
             itemBuilder: (context) => const [
-              PopupMenuItem(value: 'copyHtml', child: Text('复制 HTML')),
+              PopupMenuItem(value: 'copyHtml', child: Text('复制图文到公众号')),
               PopupMenuItem(value: 'saveHtml', child: Text('保存 HTML 文件')),
               PopupMenuItem(value: 'refresh', child: Text('重新解析')),
               PopupMenuItem(value: 'source', child: Text('在浏览器打开原文')),
@@ -303,15 +313,15 @@ class _ArticleResultPageState extends ConsumerState<ArticleResultPage> {
                   },
                 ),
               const SizedBox(height: 26),
-              SectionHeader(title: '导出', subtitle: 'HTML 存档'),
+              SectionHeader(title: '导出', subtitle: '图文复用 / HTML 存档'),
               AppCard(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                 child: Column(
                   children: [
                     _ExportTile(
                       icon: Icons.content_copy_rounded,
-                      title: '复制 HTML',
-                      subtitle: '正文片段，直接粘到编辑器里',
+                      title: '复制图文',
+                      subtitle: '带排版复制，粘到公众号编辑器即可还原',
                       onTap: _copyHtml,
                     ),
                     _ExportTile(

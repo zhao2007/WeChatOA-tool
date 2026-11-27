@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/error/app_failure.dart';
 import '../../../../core/providers/app_providers.dart';
+import '../../../../core/services/first_run_notice.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/url_utils.dart';
 import '../../../../shared/widgets/app_card.dart';
@@ -41,7 +42,37 @@ class _ParsePageState extends ConsumerState<ParsePage>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkClipboard();
       _openResultIfReady();
+      _maybeShowFirstRunNotice();
     });
+  }
+
+  /// 首次启动的欢迎提示：看过一次就不再出现。
+  Future<void> _maybeShowFirstRunNotice() async {
+    const notice = FirstRunNotice();
+    if (!await notice.shouldShow()) return;
+    if (!mounted) return;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(Icons.celebration_rounded),
+        title: const Text('秘书处牛逼'),
+        content: const Text(
+          '公众号取图已就绪。\n\n'
+          '粘贴 mp.weixin.qq.com 链接即可一次取全图——封面、正文图、原文 HTML。'
+          '解析与存储全部在本机完成，不上传任何链接。',
+        ),
+        actions: <Widget>[
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('开始使用'),
+          ),
+        ],
+      ),
+    );
+
+    await notice.markShown();
   }
 
   @override

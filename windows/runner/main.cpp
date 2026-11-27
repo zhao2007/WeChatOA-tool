@@ -27,7 +27,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   FlutterWindow window(project);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1180, 820);
-  if (!window.Create(L"公众号取图", origin, size)) {
+  // 窗口标题用 \u 转义写死，避免源码文件编码（无 BOM 的 UTF-8）被 MSVC
+  // 按系统代码页解释导致标题栏乱码（英文系统上会变成 "ä¸ºå...¬å·å"）。
+  // "公众号取图"
+  if (!window.Create(L"\u516c\u4f17\u53f7\u53d6\u56fe", origin, size)) {
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);

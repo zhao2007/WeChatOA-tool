@@ -11,6 +11,7 @@ import '../../core/constants/app_constants.dart';
 import '../../core/error/app_failure.dart';
 import '../../core/utils/url_utils.dart';
 import '../../features/article/data/article_fetcher.dart';
+import '../../features/article/data/wechat_editor_html.dart';
 import '../../features/article/domain/parsed_article.dart';
 
 /// 图片 / HTML 的落盘与剪贴板能力。
@@ -137,6 +138,34 @@ class MediaService {
     return copyText(buildHtmlDocument(article, fragment: fragment));
   }
 
+  /// 复制为富文本，直接粘进公众号编辑器即可还原图文排版。
+  ///
+  /// 同时写入 `text/html` 与 `text/plain` 两种格式：编辑器只认 HTML，
+  /// 而记事本 / 聊天窗口会用纯文本兜底。
+  Future<CopyOutcome> copyWechatRichText(ParsedArticle article) async {
+    final html = WechatEditorHtml.build(article);
+    final plain = <String>[
+      article.title,
+      if (article.account.isNotEmpty) article.account,
+      article.sourceUrl,
+    ].join('\n');
+
+    final clipboard = SystemClipboard.instance;
+    if (clipboard != null) {
+      try {
+        final item = DataWriterItem()
+          ..add(Formats.htmlText(html))
+          ..add(Formats.plainText(plain));
+        await clipboard.write(<DataWriterItem>[item]);
+        return CopyOutcome.richText;
+      } catch (_) {
+        // 个别平台写富文本会失败，退回纯文本源码，不假装成功。
+      }
+    }
+    await copyText(html);
+    return CopyOutcome.plainFallback;
+  }
+
   /// 生成可独立打开的 HTML（带基础排版样式与 no-referrer，图片才能直接显示）。
   String buildHtmlDocument(ParsedArticle article, {required bool fragment}) {
     final full = article.pageHtml;
@@ -248,7 +277,16 @@ class MediaService {
       .replaceAll('"', '&quot;');
 }
 
-enum CopyOutcome { image, urlFallback }
+enum CopyOutcome {
+  image,
+  urlFallback,
+
+  /// 已写入富文本（text/html + text/plain），可直接粘进公众号编辑器。
+  richText,
+
+  /// 富文本写入失败，已退回复制 HTML 源码纯文本。
+  plainFallback,
+}
 
 class BatchSaveResult {
   const BatchSaveResult(
