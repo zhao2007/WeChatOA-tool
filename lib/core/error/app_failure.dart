@@ -46,6 +46,17 @@ class AppFailure implements Exception {
         hint: '稍后重试，或在微信里重新复制一次链接',
       );
 
+  /// 自动重试若干次后仍被风控拦截。
+  ///
+  /// 微信的环境校验（`wappoc_appmsgcaptcha`）是按 IP、频率、请求特征动态下发的，
+  /// 客户端无法稳定绕开，所以这里如实告知"重试过但没通过"，而不是假装成功。
+  factory AppFailure.blockedAfterRetry(int attempts) => AppFailure(
+        kind: FailureKind.blocked,
+        message: '微信返回了验证页面，自动重试 $attempts 次仍未通过',
+        hint: '这是微信服务端风控，与链接本身无关。等 1–2 分钟再试，'
+            '或换个网络（例如切到手机热点）',
+      );
+
   factory AppFailure.parse([String? detail]) => AppFailure(
         kind: FailureKind.parse,
         message: '页面结构解析失败',

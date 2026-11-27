@@ -15,25 +15,41 @@ class ArticleFetcher {
 
   final Dio _dio;
 
-  static Options get _requestOptions => Options(
+  /// 首轮用微信移动端 UA（正文结构最完整）。
+  /// 被风控拦下后换桌面浏览器 UA 重试：微信对两者的校验策略不同，
+  /// 换一套请求特征往往能直接拿到正文。
+  static Options _buildOptions({required bool alternateProfile}) => Options(
         responseType: ResponseType.bytes,
         followRedirects: true,
         maxRedirects: 6,
         validateStatus: (status) =>
             status != null && status >= 200 && status < 400,
-        headers: const {
-          'User-Agent': AppConstants.mobileUserAgent,
+        headers: {
+          'User-Agent': alternateProfile
+              ? AppConstants.desktopUserAgent
+              : AppConstants.mobileUserAgent,
           'Referer': AppConstants.wechatReferer,
           'Accept':
               'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
           'Accept-Language': 'zh-CN,zh;q=0.9',
           'Connection': 'keep-alive',
+          if (alternateProfile) ...{
+            'Cache-Control': 'no-cache',
+            'Pragma': 'no-cache',
+            'Upgrade-Insecure-Requests': '1',
+            'Sec-Fetch-Dest': 'document',
+            'Sec-Fetch-Mode': 'navigate',
+            'Sec-Fetch-Site': 'none',
+          },
         },
       );
 
-  Future<String> fetchHtml(String url) async {
+  Future<String> fetchHtml(String url, {bool alternateProfile = false}) async {
     try {
-      final response = await _dio.get<List<int>>(url, options: _requestOptions);
+      final response = await _dio.get<List<int>>(
+        url,
+        options: _buildOptions(alternateProfile: alternateProfile),
+      );
       final bytes = response.data;
       if (bytes == null || bytes.isEmpty) {
         throw AppFailure.network('服务器返回了空页面');
