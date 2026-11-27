@@ -12,7 +12,7 @@ env:
 jobs:
   windows:
     name: Windows x64 portable build
-    runs-on: windows-latest
+    runs-on: windows-2022
     timeout-minutes: 60
 
     steps:
@@ -40,6 +40,31 @@ jobs:
 
       - name: Enable Windows desktop
         run: flutter config --enable-windows-desktop
+
+      - name: Diagnose Visual Studio
+        shell: pwsh
+        run: |
+          $vs = "C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe"
+          if (Test-Path $vs) {
+            $raw = & $vs -latest -products * -format json -utf8 | Out-String
+            if ($raw.Trim()) {
+              $j = $raw | ConvertFrom-Json
+              Write-Host "displayName        : $($j.displayName)"
+              Write-Host "installationVersion: $($j.installationVersion)"
+              Write-Host "installationPath   : $($j.installationPath)"
+              Write-Host "::warning::VS=$($j.displayName) version=$($j.installationVersion) path=$($j.installationPath)"
+            } else {
+              Write-Host "::warning::vswhere returned empty output - no Visual Studio detected"
+            }
+          } else {
+            Write-Host "::error::vswhere.exe not found"
+          }
+          Write-Host "--- VS roots ---"
+          Get-ChildItem "C:\Program Files\Microsoft Visual Studio" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name
+          Write-Host "--- Windows SDK ---"
+          Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\Include" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name
+          Write-Host "--- cmake ---"
+          cmake --version
 
       - name: Pub get
         run: flutter pub get
