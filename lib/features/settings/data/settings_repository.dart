@@ -36,6 +36,24 @@ class SettingsRepository {
     await _prefs.setBool(_kOriginal, settings.downloadOriginal);
   }
 
+  /// 清空全部设置，回到首次启动的默认值。
+  ///
+  /// 只移除本仓库管理的键，不碰其他模块的存储（例如欢迎提示的已读标记）。
+  Future<AppSettings> reset() async {
+    const keys = <String>[
+      _kThemeMode,
+      _kAutoClean,
+      _kRetainDays,
+      _kMaxRecords,
+      _kAutoClipboard,
+      _kOriginal,
+    ];
+    for (final key in keys) {
+      await _prefs.remove(key);
+    }
+    return load();
+  }
+
   ThemeMode _themeFromName(String? name) {
     return switch (name) {
       'light' => ThemeMode.light,

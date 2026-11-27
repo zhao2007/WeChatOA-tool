@@ -13,6 +13,7 @@ import 'package:wx_article_kit/features/history/domain/history_entry.dart';
 import 'package:wx_article_kit/features/history/presentation/pages/history_page.dart';
 import 'package:wx_article_kit/features/history/presentation/providers/history_controller.dart';
 import 'package:wx_article_kit/features/settings/presentation/pages/settings_page.dart';
+import 'package:wx_article_kit/shared/widgets/section_header.dart';
 import 'package:wx_article_kit/routes/app_router.dart';
 
 ParsedArticle _article({int imageCount = 6}) {
@@ -116,7 +117,21 @@ void main() {
             .pumpWidget(await _harness(ArticleResultPage(article: _article())));
         await tester.pump(const Duration(milliseconds: 300));
         expect(tester.takeException(), isNull);
+        // 导出区块已上移到封面之前，首帧就应该可见。
+        expect(find.text('导出'), findsWidgets);
+
+        final scrollable = find.byType(Scrollable).first;
+        // '封面' 既是区块标题也是封面卡片的角标，用区块标题精确定位。
+        await tester.dragUntilVisible(
+            find.widgetWithText(SectionHeader, '封面'),
+            scrollable,
+            const Offset(0, -200));
+        await tester.pump(const Duration(milliseconds: 200));
         expect(find.text('封面'), findsWidgets);
+
+        await tester.dragUntilVisible(
+            find.text('全部保存（7）'), scrollable, const Offset(0, -200));
+        await tester.pump(const Duration(milliseconds: 200));
         expect(find.text('全部保存（7）'), findsOneWidget);
       });
 
@@ -144,6 +159,26 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(tester.takeException(), isNull);
     expect(find.text('1 / 7'), findsOneWidget);
+  });
+
+  testWidgets('正文图片超过 10 张时先显示 10 张，点加载更多递增', (tester) async {
+    _setSize(tester, const Size(390, 844));
+    await tester.pumpWidget(
+        await _harness(ArticleResultPage(article: _article(imageCount: 25))));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.takeException(), isNull);
+
+    final scrollable = find.byType(Scrollable).first;
+    await tester.dragUntilVisible(
+        find.textContaining('加载更多'), scrollable, const Offset(0, -260));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    // 初始只铺 10 张，剩 15 张未渲染。
+    expect(find.textContaining('还有 15 张'), findsOneWidget);
+
+    await tester.tap(find.textContaining('加载更多'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.textContaining('还有 5 张'), findsOneWidget);
   });
 
   testWidgets('历史列表有数据时渲染不溢出', (tester) async {

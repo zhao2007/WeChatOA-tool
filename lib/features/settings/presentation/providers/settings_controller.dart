@@ -34,6 +34,11 @@ class SettingsController extends Notifier<AppSettings> {
   Future<void> toggleDownloadOriginal(bool enabled) =>
       _persist(state.copyWith(downloadOriginal: enabled));
 
+  /// 「清空所有数据」时调用：全部设置回到默认值。
+  Future<void> resetToDefaults() async {
+    state = await ref.read(settingsRepositoryProvider).reset();
+  }
+
   Future<void> _persist(AppSettings next) async {
     state = next;
     await ref.read(settingsRepositoryProvider).save(next);

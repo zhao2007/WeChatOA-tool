@@ -43,6 +43,14 @@ class AppShell extends StatelessWidget {
     final width = MediaQuery.sizeOf(context).width;
     final isWide = width >= 1000;
 
+    // 切换「解析 / 历史 / 设置」时给一帧过渡：淡入 + 轻微上移。
+    // IndexedStack 本身是硬切，这里只负责让新页面"浮上来"，不重建分支，
+    // 所以各页的滚动位置、输入框内容都不会丢。
+    final content = _BranchTransition(
+      index: navigationShell.currentIndex,
+      child: navigationShell,
+    );
+
     if (isWide) {
       return Scaffold(
         body: Row(
@@ -59,7 +67,7 @@ class AppShell extends StatelessWidget {
                         color: scheme.outlineVariant.withValues(alpha: 0.8)),
                   ),
                 ),
-                child: navigationShell,
+                child: content,
               ),
             ),
           ],
@@ -68,7 +76,7 @@ class AppShell extends StatelessWidget {
     }
 
     return Scaffold(
-      body: navigationShell,
+      body: content,
       bottomNavigationBar: DecoratedBox(
         decoration: BoxDecoration(
           color: scheme.surface,
@@ -316,6 +324,59 @@ class _NavItem extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// 分支切换的过渡容器。
+///
+/// `StatefulShellRoute.indexedStack` 换页时是瞬时切换（各分支常驻），
+/// 所以这里只对新出现的页面做一次淡入 + 上移，既不丢状态也不闪烁。
+class _BranchTransition extends StatefulWidget {
+  const _BranchTransition({required this.index, required this.child});
+
+  final int index;
+  final Widget child;
+
+  @override
+  State<_BranchTransition> createState() => _BranchTransitionState();
+}
+
+class _BranchTransitionState extends State<_BranchTransition>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 220),
+    value: 1,
+  );
+
+  late final Animation<double> _curve =
+      CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
+
+  late final Animation<Offset> _slide = Tween<Offset>(
+    begin: const Offset(0, 0.015),
+    end: Offset.zero,
+  ).animate(_curve);
+
+  @override
+  void didUpdateWidget(covariant _BranchTransition oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index != widget.index) {
+      _controller.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _curve,
+      child: SlideTransition(position: _slide, child: widget.child),
     );
   }
 }

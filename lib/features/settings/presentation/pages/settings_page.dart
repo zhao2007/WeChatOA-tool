@@ -62,6 +62,45 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     showToast(context, '历史已清空', icon: Icons.delete_sweep_rounded);
   }
 
+  /// 彻底清空：历史记录 + 全部偏好设置。
+  Future<void> _clearAllData() async {
+    final scheme = Theme.of(context).colorScheme;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        icon: Icon(Icons.delete_forever_rounded, color: scheme.error),
+        title: const Text('清空所有数据？'),
+        content: const Text(
+          '将删除本机保存的全部解析历史，并把主题、自动清理、解析偏好'
+          '重置为默认值。\n\n'
+          '此操作不可撤销。不影响微信里的原文，也不影响已保存到相册或下载目录的图片。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: scheme.error,
+              foregroundColor: scheme.onError,
+              minimumSize: const Size(0, 42),
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('全部清空'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    await ref.read(historyControllerProvider.notifier).clear();
+    await ref.read(settingsProvider.notifier).resetToDefaults();
+    if (!mounted) return;
+    showToast(context, '所有数据已清空', icon: Icons.delete_forever_rounded);
+  }
+
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider);
@@ -238,6 +277,36 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                           controller.toggleDownloadOriginal(value),
                     ),
                   ],
+                ),
+              ),
+              const SizedBox(height: 24),
+              _SectionLabel('数据'),
+              AppCard(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: ListTile(
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 18, vertical: 2),
+                  leading: Icon(Icons.delete_forever_rounded,
+                      color: scheme.error, size: 21),
+                  title: Text(
+                    '清空所有数据',
+                    style: theme.textTheme.bodyLarge
+                        ?.copyWith(color: scheme.error),
+                  ),
+                  subtitle: Text(
+                    '删除全部历史并重置所有设置，不可撤销',
+                    style: theme.textTheme.labelSmall
+                        ?.copyWith(color: scheme.onSurfaceVariant),
+                  ),
+                  trailing: _applying
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Icon(Icons.chevron_right_rounded,
+                          size: 18, color: scheme.onSurfaceVariant),
+                  onTap: _applying ? null : _clearAllData,
                 ),
               ),
               const SizedBox(height: 24),

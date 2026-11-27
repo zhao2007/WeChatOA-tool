@@ -34,6 +34,10 @@ class _ArticleResultPageState extends ConsumerState<ArticleResultPage> {
   int _progressDone = 0;
   int _progressTotal = 0;
 
+  /// 正文图片默认只铺前 10 张：几百张的长文一次性建 GridView 会明显拖慢首帧。
+  static const int _imagePageSize = 10;
+  int _visibleImages = _imagePageSize;
+
   List<ArticleImage> get _allImages => _article.allImages;
 
   void _openViewer(int index) {
@@ -199,6 +203,34 @@ class _ArticleResultPageState extends ConsumerState<ArticleResultPage> {
             children: [
               _MetaCard(article: _article, onOpenSource: _openSource),
               const SizedBox(height: 24),
+              SectionHeader(title: '导出', subtitle: '图文复用 / HTML 存档'),
+              AppCard(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                child: Column(
+                  children: [
+                    _ExportTile(
+                      icon: Icons.content_copy_rounded,
+                      title: '复制图文',
+                      subtitle: '带排版复制，粘到公众号编辑器即可还原',
+                      onTap: _copyHtml,
+                    ),
+                    _ExportTile(
+                      icon: Icons.file_download_outlined,
+                      title: '保存 HTML 文件',
+                      subtitle: '生成可离线打开的单文件网页',
+                      onTap: _saveHtml,
+                    ),
+                    _ExportTile(
+                      icon: Icons.code_rounded,
+                      title: '查看并导出完整页面',
+                      subtitle: '含原页面结构，可切换完整 / 片段',
+                      onTap: () => context.push('/html', extra: _article),
+                      showDivider: false,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 26),
               SectionHeader(
                 title: '封面',
                 subtitle: cover == null ? '未检测到' : '单独列出',
@@ -277,69 +309,63 @@ class _ArticleResultPageState extends ConsumerState<ArticleResultPage> {
                   ),
                 )
               else
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final columns = constraints.maxWidth >= 780
-                        ? 5
-                        : constraints.maxWidth >= 520
-                            ? 4
-                            : 3;
-                    return GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: images.length,
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: columns,
-                        mainAxisSpacing: 8,
-                        crossAxisSpacing: 8,
-                      ),
-                      itemBuilder: (context, index) {
-                        final image = images[index];
-                        final viewerIndex = cover == null ? index : index + 1;
-                        return _ImageTile(
-                          image: image,
-                          index: index,
-                          onTap: () => _openViewer(viewerIndex),
-                          onLongPress: () => showImageActionSheet(
-                            context: context,
-                            ref: ref,
-                            image: image,
-                            index: viewerIndex,
-                            title: _article.title,
+                Column(
+                  children: [
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final columns = constraints.maxWidth >= 780
+                            ? 5
+                            : constraints.maxWidth >= 520
+                                ? 4
+                                : 3;
+                        final shown = images.length < _visibleImages
+                            ? images.length
+                            : _visibleImages;
+                        return GridView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: shown,
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: columns,
+                            mainAxisSpacing: 8,
+                            crossAxisSpacing: 8,
                           ),
+                          itemBuilder: (context, index) {
+                            final image = images[index];
+                            final viewerIndex =
+                                cover == null ? index : index + 1;
+                            return _ImageTile(
+                              image: image,
+                              index: index,
+                              onTap: () => _openViewer(viewerIndex),
+                              onLongPress: () => showImageActionSheet(
+                                context: context,
+                                ref: ref,
+                                image: image,
+                                index: viewerIndex,
+                                title: _article.title,
+                              ),
+                            );
+                          },
                         );
                       },
-                    );
-                  },
-                ),
-              const SizedBox(height: 26),
-              SectionHeader(title: '导出', subtitle: '图文复用 / HTML 存档'),
-              AppCard(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                child: Column(
-                  children: [
-                    _ExportTile(
-                      icon: Icons.content_copy_rounded,
-                      title: '复制图文',
-                      subtitle: '带排版复制，粘到公众号编辑器即可还原',
-                      onTap: _copyHtml,
                     ),
-                    _ExportTile(
-                      icon: Icons.file_download_outlined,
-                      title: '保存 HTML 文件',
-                      subtitle: '生成可离线打开的单文件网页',
-                      onTap: _saveHtml,
-                    ),
-                    _ExportTile(
-                      icon: Icons.code_rounded,
-                      title: '查看并导出完整页面',
-                      subtitle: '含原页面结构，可切换完整 / 片段',
-                      onTap: () => context.push('/html', extra: _article),
-                      showDivider: false,
-                    ),
+                    if (images.length > _visibleImages) ...[
+                      const SizedBox(height: 14),
+                      _LoadMoreButton(
+                        remaining: images.length - _visibleImages,
+                        onTap: () {
+                          final next = _visibleImages + _imagePageSize;
+                          setState(() {
+                            _visibleImages =
+                                next > images.length ? images.length : next;
+                          });
+                        },
+                      ),
+                    ],
                   ],
                 ),
-              ),
               const SizedBox(height: 18),
               Center(
                 child: Text(
@@ -867,6 +893,33 @@ class _ExportTile extends StatelessWidget {
             color: scheme.outlineVariant.withValues(alpha: 0.5),
           ),
       ],
+    );
+  }
+}
+
+/// 「加载更多」：长图文一次铺满几十上百张会明显拖慢滚动，
+/// 默认只渲染前 10 张，点一次往前推 10 张。
+class _LoadMoreButton extends StatelessWidget {
+  const _LoadMoreButton({required this.remaining, required this.onTap});
+
+  final int remaining;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return OutlinedButton.icon(
+      onPressed: onTap,
+      icon: const Icon(Icons.expand_more_rounded, size: 18),
+      label: Text('加载更多（还有 $remaining 张）'),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: scheme.primary,
+        side: BorderSide(color: scheme.outlineVariant),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        textStyle: theme.textTheme.labelLarge,
+      ),
     );
   }
 }
